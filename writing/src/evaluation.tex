@@ -316,7 +316,6 @@ While some configurations are able to exceed the vendor theoretical speed of 6.5
         echo "tcp" > /sys/kernel/config/nvmet/ports/2/addr_trtype
         echo "ipv4" > /sys/kernel/config/nvmet/ports/2/addr_adrfam
         ln -s /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/ /sys/kernel/config/nvmet/ports/2/subsystems/"${SUBSYS}"
-
     \end{minted}
         \caption{Setup of NVMe-over-Fabrics target with Linux kernel}
         \label{lst:nvmeof-kernel-setup}

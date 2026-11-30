@@ -5,14 +5,14 @@ High-performance disaggregated storage relies on a tightly coupled pipeline brid
 
 \section{Storage medium and local storage interface}
 
-A traditional \acrfull{hdd} is a mechanical device that stores data on spinning magnetic disks. To read or write data, the drive must physically move a mechanical arm, the read/write head, to the correct track and wait for the disk to rotate to the correct position. These mechanical movements, called seek time and rotational latency, each typically take a few milliseconds, which limits the throughput and increases access time. Typical throughput of a \acrshort{hdd} is around 100 MB/s and one hundred requests per second.  In contrast, a \acrfull{ssd} is a device that stores data on nonvolatile flash memory and contains no moving parts : accessing data is a purely electronic operation that takes tens of microseconds. Modern \acrshort{ssd}s can achieve throughput of several GB/s and hundreds of thousands to millions of requests per second, depending on the device, workload, concurrency, and host configuration~\cite{ren_bfq_2024}. \acrshort{ssd}s are therefore suitable for high-performance applications as they provide higher throughput and lower latency than \acrshort{hdd}s~\cite{mecheloni_inside_2018,haas_what_2023}.
+A traditional \acrfull{hdd} is a mechanical device that stores data on spinning magnetic disks. To read or write data, the drive must physically move a mechanical arm, the read/write head, to the correct track and wait for the disk to rotate to the correct position. These mechanical movements, called seek time and rotational latency, each typically take a few milliseconds, which limits the throughput and increases access time. Typical throughput of a \acrshort{hdd} is around 100 MB/s and one hundred requests per second.  In contrast, a \acrfull{ssd} is a device that stores data on nonvolatile flash memory and contains no moving parts~: accessing data is a purely electronic operation that takes tens of microseconds. Modern \acrshort{ssd}s can achieve throughput of several GB/s and hundreds of thousands to millions of requests per second, depending on the device, workload, concurrency, and host configuration~\cite{ren_bfq_2024}. \acrshort{ssd}s are therefore suitable for high-performance applications as they provide higher throughput and lower latency than \acrshort{hdd}s~\cite{mecheloni_inside_2018,haas_what_2023}.
 
 
-This speedup has a consequence that motivates this thesis : the low latency and high parallelism of modern NVMe SSDs can expose substantial overheads in host software and networking. Consequently, the bottleneck may shift between the storage device, CPU, PCIe fabric, and network depending on the workload and system configuration. With several millions of requests per second, the machine must process one request every few hundred nanoseconds, and the software layers such as system calls, the kernel block layer, interrupts, \dots can therefore become performance bottlenecks. Understanding the storage medium and its interface is therefore crucial to design high-performance storage applications.
+This speedup has a consequence that motivates this thesis~: the low latency and high parallelism of modern NVMe SSDs can expose substantial overheads in host software and networking. Consequently, the bottleneck may shift between the storage device, CPU, PCIe fabric, and network depending on the workload and system configuration. With several millions of requests per second, the machine must process one request every few hundred nanoseconds, and the software layers such as system calls, the kernel block layer, interrupts, \dots can therefore become performance bottlenecks. Understanding the storage medium and its interface is therefore crucial to design high-performance storage applications.
 
 \subsection{Flash memory behavior}
 
-Flash memory stores data in pages of a few kilobytes, which are grouped into blocks of a few megabytes. A page can be written only once before it must be erased, and an erase operation can only be performed on a whole block, so an \acrshort{ssd} cannot overwrite data in place. This behavior is called the \textit{erase-before-write}, and an internal controller is responsible for writing data to a new page and erase old pages in the background~\cite{agrawal_design_2008}. This behavior has direct consequences that reappear in chapter~\ref{ch:evaluation} : write operations are slower and more complex than read operations, and continuous write throughput can drop if the \acrfull{slc} cache is exhausted. A \acrshort{slc} cache is a portion of an \acrshort{ssd}'s flash capacity operated in single-level cell mode. Whereas \acrfull{tlc} and \acrfull{qlc} store three and four bits per cell, respectively, \acrshort{slc} stores only one. It therefore needs to distinguish only two cell states instead of eight or sixteen, making data programming simpler and faster. On TLC/QLC-based devices, the cache generally does not consist of separate SLC flash; instead, part of the same flash is operated as \textit{pseudo-SLC}, trading storage capacity for higher write performance. Incoming writes can first be absorbed by this cache and later migrated to TLC/QLC storage. When the cache is full or cannot be emptied quickly enough, this buffering benefit is reduced: new writes must be handled at the slower TLC/QLC rate and may compete with cache-migration traffic, causing sustained write throughput to drop.
+Flash memory stores data in pages of a few kilobytes, which are grouped into blocks of a few megabytes. A page can be written only once before it must be erased, and an erase operation can only be performed on a whole block, so an \acrshort{ssd} cannot overwrite data in place. This behavior is called the \textit{erase-before-write}, and an internal controller is responsible for writing data to a new page and erase old pages in the background~\cite{agrawal_design_2008}. This behavior has direct consequences that reappear in chapter~\ref{ch:evaluation}~: write operations are slower and more complex than read operations, and continuous write throughput can drop if the \acrfull{slc} cache is exhausted. A \acrshort{slc} cache is a portion of an \acrshort{ssd}'s flash capacity operated in single-level cell mode. Whereas \acrfull{tlc} and \acrfull{qlc} store three and four bits per cell, respectively, \acrshort{slc} stores only one. It therefore needs to distinguish only two cell states instead of eight or sixteen, making data programming simpler and faster. On TLC/QLC-based devices, the cache generally does not consist of separate SLC flash; instead, part of the same flash is operated as \textit{pseudo-SLC}, trading storage capacity for higher write performance. Incoming writes can first be absorbed by this cache and later migrated to TLC/QLC storage. When the cache is full or cannot be emptied quickly enough, this buffering benefit is reduced: new writes must be handled at the slower TLC/QLC rate and may compete with cache-migration traffic, causing sustained write throughput to drop.
 
 \nt{What is TLC and QLC?}
 
@@ -74,7 +74,7 @@ Disaggregation is an architecture design that separates hardware resources that 
 
 
 Disaggregation can be implemented in several ways, depending on which resources are separated from the server. In a \textit{partially disaggregated architecture}, only selected resources are separated from the server, while other resources remain integrated together.
-Storage disaggregation is a common example : applications and their main memory remain on compute nodes, while storage devices are attached to separate storage nodes. Figure~\ref{fig:storage-disaggregation} illustrates such a configuration.
+Storage disaggregation is a common example~: applications and their main memory remain on compute nodes, while storage devices are attached to separate storage nodes. Figure~\ref{fig:storage-disaggregation} illustrates such a configuration.
 
 \begin{figure}[htbp]
 	\centering
@@ -101,6 +101,17 @@ In a fully disaggregated architecture, each resource type is grouped into dedica
 
 
 \section{Storage Disaggregation} \label{sec:storage-disaggregation}
+
+Storage disaggregation is a specific form of partial disaggregation in which storage resources are separated from compute and memory resources. Storage is typically attached in dedicated storage nodes. Those nodes expose storage to compute nodes over a high-speed network (see section~\ref{sec:network-remote-storage}). The compute nodes keep their usual software stack~: block layer, local file system such as \texttt{ext4}~\cite{ext4_filesystem_kernel_docs}, and applications, on top of remote devices. Storage nodes can expose raw block devices, object storage, or custom filesystems~\cite{jia_cetofs_2026}.
+
+
+
+
+	
+
+\subsection{Motivations and benefits}
+
+\subsection{Costs and challenges}
 
 
 \section{Networking for remote storage} \label{sec:network-remote-storage}
