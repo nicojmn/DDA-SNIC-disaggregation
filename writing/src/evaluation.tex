@@ -294,19 +294,28 @@ While some configurations are able to exceed the vendor theoretical speed of 6.5
         # Load kernel modules
         modprobe nvmet
         modprobe nvmet-rdma
-        # Setup target for rdma
+        modprobe nvmet-tcp
+        # Setup common attributes
         mkdir /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"
         echo 1 > /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/attr_allow_any_host
         echo 1 > /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/attr_offload
         mkdir -p /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/namespaces/1
         echo -n /dev/"$NVME" > /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/namespaces/1/device_path
         echo 1 > /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/namespaces/1/enable
+        # Configure port 1 for RDMA
         mkdir -p /sys/kernel/config/nvmet/ports/1
         echo 4420 > /sys/kernel/config/nvmet/ports/1/addr_trsvcid
         echo ${HOST_IP} > /sys/kernel/config/nvmet/ports/1/addr_traddr
         echo "rdma" > /sys/kernel/config/nvmet/ports/1/addr_trtype
         echo "ipv4" > /sys/kernel/config/nvmet/ports/1/addr_adrfam
+        mkdir -p /sys/kernel/config/nvmet/ports/1
         ln -s /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/ /sys/kernel/config/nvmet/ports/1/subsystems/"${SUBSYS}"
+        # Configure port 2 for TCP
+        echo 4420 > /sys/kernel/config/nvmet/ports/2/addr_trsvcid
+        echo ${HOST_IP} > /sys/kernel/config/nvmet/ports/2/addr_traddr
+        echo "tcp" > /sys/kernel/config/nvmet/ports/2/addr_trtype
+        echo "ipv4" > /sys/kernel/config/nvmet/ports/2/addr_adrfam
+        ln -s /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/ /sys/kernel/config/nvmet/ports/2/subsystems/"${SUBSYS}"
     \end{minted}
         \caption{Setup of NVMe-over-Fabrics target with Linux kernel}
         \label{lst:nvmeof-kernel-setup}
@@ -336,23 +345,18 @@ Choosing \acrshort{tcp} with \acrshort{spdk} delegates the \acrshort{nvmeof} ope
 
 \subsection{Throughput}
 
+    Lorem 
+
     \begin{figure}[htbp]
     \centering
-    \adjustbox{max width=0.85\columnwidth, max height=0.5\textheight}{
-    \begin{minipage}{0.495\columnwidth}
-        \centering
-        \includegraphics[width=\linewidth]{../measurements/npf/experiments/spdk/nvme-of/graphs/-read-BANDWIDTH.pdf}
-        \caption{Throughput of sequential read operations for NVMe-over-Fabrics with large raw block size}
-        \label{fig:nmve-of-read-bandwidth}
-    \end{minipage}
-    \hfill
-    \begin{minipage}{0.495\columnwidth}
-        \centering
-        \includegraphics[width=\linewidth]{../measurements/npf/experiments/spdk/nvme-of/graphs/small-read-BANDWIDTH.pdf}
-        \caption{Throughput of sequential read operations for NVMe-over-Fabrics with small raw block size}
-        \label{fig:nmve-of-read-bandwidth-small}
-    \end{minipage}}
+    \adjustbox{max width=0.85\columnwidth, max height=0.3\textheight}{
+        \includegraphics{../measurements/npf/experiments/nvmeof_kernel_vs_spdk.pdf}
+    }
+    \caption{Throughput of NVMe-over-Fabrics with Linux kernel and SPDK}
+    \label{fig:nvmeof-throughput-single-core}
 \end{figure}
+
+\subsection{Profiling}
 
 \section{lighttpd performances}
 
