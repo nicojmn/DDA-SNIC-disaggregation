@@ -1,0 +1,149 @@
+%info
+// mode will be set up automically by fish script
+// Alternatively, you can manually run npf and set up a mode
+Kernel NVMe-oF [mode] benchmark
+
+%config
+
+n_runs=1
+var_names={BANDWIDTH:Throughput,ENGINE:I/O engine,SIZE:Raw block size (MB),IO_BYTES:Bytes read/written,IOPS:IOPS,LAT_MEAN_NS:Mean latency,LAT_P99_NS:p99 latency,LAT_P999_NS:p99.9 latency,LAT_P9999_NS:p99.99 latency,LAT_STDDEV_NS:Latency stddev,SLAT_MEAN_NS:Mean submission latency,USR_CPU:User CPU,SYS_CPU:System CPU,BW_TS:Bandwidth over time,IOPS_TS:IOPS over time,TRANSPORT:Transport protocol}
+var_unit={BANDWIDTH:B/s,SIZE:B,IO_BYTES:B,IOPS:ops/s,LAT_MEAN_NS:ns,LAT_P99_NS:ns,LAT_P999_NS:ns,LAT_P9999_NS:ns,LAT_STDDEV_NS:ns,SLAT_MEAN_NS:ns,USR_CPU:%,SYS_CPU:%,BW_TS:B/s,IOPS_TS:ops/s}
+var_divider={BANDWIDTH:1,SIZE:0.000001,IO_BYTES:1,IOPS:1,LAT_MEAN_NS:1000,LAT_P99_NS:1000,LAT_P999_NS:1000,LAT_P9999_NS:1000,LAT_STDDEV_NS:1000,SLAT_MEAN_NS:1000,BW_TS:1,IOPS_TS:1}
+var_format={BANDWIDTH:eng.2.B/s,SIZE:eng.0.B,IO_BYTES:eng.2.B,IOPS:eng.2,LAT_MEAN_NS:eng.2.µs,LAT_P99_NS:eng.2.µs,LAT_P999_NS:eng.2.µs,LAT_P9999_NS:eng.2.µs,LAT_STDDEV_NS:eng.2.µs,SLAT_MEAN_NS:eng.2.µs,USR_CPU:%.1f,SYS_CPU:%.1f,BW_TS:eng.2.B/s,IOPS_TS:eng.2}
+graph_serie=TRANSPORT
+// var_ticks={SIZE:4000000+10000000+100000000+1024000000}
+graph_type={IO_BYTES:barplot,BW_TS:line,IOPS_TS:line}
+// graph_error={BW_TS:none,IOPS_TS:none}
+%variables
+TRANSPORT={TCP,RDMA}
+
+%late_variables
+RW={mode}
+PCI_ADDRESS={0000:02:00.0}
+SUBSYS={test}
+HOST_IP={192.168.200.1}
+FREQ={999}
+DURATION={120}
+WD={replaced-by-fish}
+
+
+%script@server sudo=true autokill=false
+
+echo "WD : ${WD}"
+
+if [ -d "/sys/kernel/config/nvmet/subsystems/${SUBSYS}/namespaces/1" ]; then
+    echo 0 > /sys/kernel/config/nvmet/subsystems/${SUBSYS}/namespaces/1/enable 2>/dev/null
+fi
+
+
+NVME=$(nvme list | rg  SJC2N535512802R3F | awk '{print $1}')
+if [ ! -b "${NVME}" ]; then
+    /etinfo/users/2021/njeanmenne/spdk/scripts/setup.sh reset
+    while [ ! -b "${NVME}" ]; do
+        echo "Waiting to bind nvme driver (${NVME})..."
+        NVME=$(nvme list | rg  SJC2N535512802R3F | awk '{print $1}')
+        sleep 1
+    done
+fi
+
+nvme format --ses 0 --force $NVME
+blkdiscard $NVME
+echo "$NVME formatted for next test"
+
+if [ -d "/sys/kernel/config/nvmet/subsystems/${SUBSYS}/namespaces/1" ]; then
+    echo 1 > /sys/kernel/config/nvmet/subsystems/${SUBSYS}/namespaces/1/enable 2>/dev/null
+fi
+
+if [[ ! -d "/sys/kernel/config/nvmet/subsystems/${SUBSYS}" ]]; then
+    echo "Creating nvmet config for ${SUBSYS} subsystem"
+    modprobe nvmet
+    modprobe nvmet-rdma
+    modprobe nvmet-tcp
+    echo "Configuring common attributes"
+    mkdir /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"
+    echo 1 > /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/attr_allow_any_host
+    // echo 1 > /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/attr_offload
+    mkdir -p /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/namespaces/1
+    echo -n "$NVME" > /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/namespaces/1/device_path
+    echo 1 > /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/namespaces/1/enable
+fi
+if [[ ! -d "/sys/kernel/config/nvmet/ports/1/subsystems/${SUBSYS}" ]]; then
+    echo "Configuring RDMA on port 1"
+    mkdir -p /sys/kernel/config/nvmet/ports/1
+    echo 4420 > /sys/kernel/config/nvmet/ports/1/addr_trsvcid
+    echo ${HOST_IP} > /sys/kernel/config/nvmet/ports/1/addr_traddr
+    echo "rdma" > /sys/kernel/config/nvmet/ports/1/addr_trtype
+    echo "ipv4" > /sys/kernel/config/nvmet/ports/1/addr_adrfam
+    ln -s /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/ /sys/kernel/config/nvmet/ports/1/subsystems/"${SUBSYS}"
+fi
+if [[ ! -d "/sys/kernel/config/nvmet/ports/2/subsystems/${SUBSYS}" ]]; then
+    echo "Configuring TCP on port 2"
+    mkdir -p /sys/kernel/config/nvmet/ports/2
+    echo 4420 > /sys/kernel/config/nvmet/ports/2/addr_trsvcid
+    echo ${HOST_IP} > /sys/kernel/config/nvmet/ports/2/addr_traddr
+    echo "tcp" > /sys/kernel/config/nvmet/ports/2/addr_trtype
+    echo "ipv4" > /sys/kernel/config/nvmet/ports/2/addr_adrfam
+    ln -s /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/ /sys/kernel/config/nvmet/ports/2/subsystems/"${SUBSYS}"
+fi
+
+%script@bluefield sudo=true timeout=900 delay=10
+
+LOGDIR=$(mktemp -dt njeanmenne_kernel_perf_${TRANSPORT}.XXXXXXX)
+
+BW_LOGS="$LOGDIR/bw_log_bw.1.log"
+IOPS_LOGS="$LOGDIR/iops_log_iops.1.log"
+echo "Using directory : $LOGDIR"
+
+modprobe nvme
+modprobe nvme-rdma
+modprobe nvme-tcp
+
+sysctl -q kernel.perf_event_paranoid=-1
+
+TR_ARG=$(echo ${TRANSPORT} | awk '{print tolower($0)}')
+echo "Connecting with ${TR_ARG} on ip ${HOST_IP}"
+nvme connect -t ${TR_ARG} -a ${HOST_IP} -s 4420 -n ${SUBSYS} # ,,  = lowercase
+FIO_CMD=(fio --name=kernel_nvmf
+         --ioengine=libaio
+         --filename=/dev/nvme0n1
+         --direct=1
+         --thread=1
+         --overwrite=1
+         --time_based=1
+         --ramp_time=5
+         --runtime=${DURATION}
+         --percentile_list=99:99.9:99.99
+         --rw=${RW}
+         --bs=128K
+         --iodepth=256
+         --size=1000G
+         --write_bw_log="$LOGDIR/bw_log"
+         --write_iops_log="$LOGDIR/iops_log"
+         --log_avg_msec=1000
+         --output-format=json
+         --output="$LOGDIR/overtime.json")
+
+echo "Bluefield pwd : $PWD"
+perf record -F "${FREQ}" -g --call-graph dwarf -o "kernel_scrambling_${RW}_${TRANSPORT}.data" -- "${FIO_CMD[@]}"
+
+perf script -i "kernel_scrambling_${RW}_${TRANSPORT}.data" > "kernel_scrambling_${RW}_${TRANSPORT}.script"
+
+mkdir -p ../perf-data
+mv -t ../perf-data "kernel_scrambling_${RW}_${TRANSPORT}.data" "kernel_scrambling_${RW}_${TRANSPORT}.script"
+// scp -i /home/ubuntu/.ssh/bluefield -r ../perf-data njeanmenne@frodo:/etinfo/users/2021/njeanmenne/master-thesis/measurements/npf/${WD}
+scp "../perf-data/kernel_scrambling_${RW}_${TRANSPORT}.data" frodo:/etinfo/users/2021/njeanmenne/master-thesis/measurements/npf/${WD}/perf-data
+scp "../perf-data/kernel_scrambling_${RW}_${TRANSPORT}.script" frodo:/etinfo/users/2021/njeanmenne/master-thesis/measurements/npf/${WD}/perf-data
+// rm -rf ../perf-data
+
+echo "Disconnecting from ${HOST_IP}"
+nvme disconnect -n ${SUBSYS}
+
+echo "EVENT finished"
+
+%script@plot sudo=true waitfor=finished
+source /etinfo/users/2021/njeanmenne/master-thesis/.venv/bin/activate
+M_DIR="/etinfo/users/2021/njeanmenne/master-thesis/measurements/npf"
+CSV_FILE="$M_DIR/${WD}/csv/${RW}_${TRANSPORT}_scrambling.csv"
+MAP_FILE="$M_DIR/experiments/nvmeof/nvmeof.map"
+
+perf-class "$M_DIR/$WD/perf-data/kernel_scrambling_${RW}_${TRANSPORT}.script"  --map "$MAP_FILE"  --min 0.5 >$CSV_FILE

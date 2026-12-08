@@ -1,0 +1,12 @@
+fio_core;54.370777
+transport;23.330897
+spdk_core;15.384459
+spdk_io;4.616086
+kernel;1.191041
+fio_io;1.082657
+interrupts;0.018170
+GI___access;0.002279
+rte_strsplit;0.001036
+GI_strchr;0.000927
+multf3;0.000867
+aarch64_ldset4_acq;0.000804

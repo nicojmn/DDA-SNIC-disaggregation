@@ -1,0 +1,43 @@
+# User-space NVMe/RDMA and verbs/provider functions are transport.
+^nvme_rdma_.* : transport
+^nvme_transport_.* : transport
+^(ibv_.*|rdma_.*) : transport
+^spdk_rdma_provider_.* : transport
+
+# TCP/network transport helpers, including socket, IP, netfilter and skb work.
+nvme_tcp_|tcp_|__tcp_|do_tcp_|inet_sendpage|kernel_sendpage|release_sock|__release_sock|sk_reset_timer|ip_|__ip_|ipv4_|nf_|__nf_|nft_|net_rx_action|netif_|__netif_|napi|mlx5|skb_|__kfree_skb|kfree_skb|sch_ : transport
+
+# Hardware, entry/exit, and generic interrupt handlers stay interrupts.
+handle_softirqs|irq_exit|handle_domain_irq|gic_handle_irq|call_on_irq_stack|do_interrupt_handler|el1_interrupt|el1h_64_irq_handler|el1h_64_irq : interrupts
+
+# SPDK I/O submission, request setup, polling and completion.
+^bdev_nvme_(writev|queued_.*|submit_request|poll)$ : spdk_io
+^bdev_submit_request$ : spdk_io
+^spdk_bdev_io_.* : spdk_io
+^_nvme_ns_cmd_.* : spdk_io
+^spdk_nvme_(ns_cmd_.*|poll_group_process_completions|qpair_process_completions)$ : spdk_io
+^(nvme_allocate_request|nvme_request_add_child|nvme_complete_request|nvme_cb_complete_child)$ : spdk_io
+
+# SPDK framework/threading, rings/memory, RPC, and probe/admin control plane.
+^(spdk_fio_poll_thread|spdk_thread_poll|thread_poll|spdk_init_thread_poll)$ : spdk_core
+^(msg_queue_run_batch|thread_execute_.*poller)$ : spdk_core
+^(spdk_ring_.*|rte_ring_.*)$ : spdk_core
+^(spdk_mempool_.*|rte_mempool_.*)$ : spdk_core
+^(spdk_env_.*|spdk_mem_map_.*)$ : spdk_core
+^(spdk_jsonrpc_.*|rpc_.*)$ : spdk_core
+^(spdk_nvme_connect_async|spdk_nvme_probe_poll_async|nvme_probe_internal|spdk_nvme_scan_attached)$ : spdk_core
+^(bdev_nvme_poll_adminq|nvme_ctrlr_.*)$ : spdk_core
+^spdk_pci_get_event$ : spdk_core
+^huge_wrap_sigsetjmp$ : spdk_core
+__aarch64_ldadd4_acq : spdk_core
+
+# Baseline fio I/O rules (preserved exactly).
+fio_libaio_|td_io_|io_u_|wait_for_completions : fio_io
+^(io_submit|io_getevents|syscall)$ : fio_io
+__letf2|__GI___clone|__memset_generic : fio_core
+
+# fio worker/control path and contextual libc, formatting, and utility callers.
+get_io_u|io_completed|ios_completed|do_io|thread_main|start_thread|thread_start|run_threads|reap_threads|__kernel_clock_gettime|clock_gettime|fio_get_mono_time|get_cpu_clock|ntime_since|do_usleep|check_status_file|check_for_running_stats|check_trigger_file|__check_trigger_file|trigger_timedout|usleep|clock_nanosleep|nanosleep|display_thread_status|_IO_|__vfprintf_internal|__vsnprintf_internal|outstring_func|done_add_func|snprintf|printf|getenv|strcmp|strncmp|strlen|strchrnul|stat64|fstatat64|msort_with_tmp|qsort|_int_free|elf_|_dl_|dl_main : fio_core
+
+# Kernel scheduler, memory, block/VFS, syscall, and architecture paths.
+schedule_tail|ret_from_fork|internal_get_user_pages_fast|get_user_pages_fast|iov_iter_get_pages|bio_|__bio_|blk_|__blk_|blkdev_|generic_file_|__generic_file_|mem_cgroup_handle_over_high|fpsimd_restore_current_state|asm_exit_to_user_mode|calculate_sigpending|finish_task_switch|aio_write|io_submit_one|__io_submit_one|__do_sys_io_submit|__arm64_sys_io_submit|invoke_syscall|el0_svc|do_el0_svc|el0t_64_sync_handler|el0t_64_sync|uaccess_ttbr0|get_random_u32|kmem_cache_alloc : kernel

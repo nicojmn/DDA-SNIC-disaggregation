@@ -1,0 +1,9 @@
+transport;76.531850
+fio_core;15.587004
+kernel;5.538426
+spdk_io;0.870651
+spdk_core;0.744042
+fio_io;0.641769
+interrupts;0.084620
+aarch64_ldset4_acq;0.000847
+aarch64_cas4_acq;0.000790
