@@ -218,25 +218,13 @@ While some configurations are able to exceed the vendor theoretical speed of 6.5
     Next, we used \texttt{perf} to profile the CPU usage, and perf-class \cite{perf-class-github} to classify and aggregate functions into categories. Detailed classification of the CPU usage is available in table \ref{tab:perf-categories}.
     Figures \ref{fig:perf-write-libaio-4k-1M} and \ref{fig:perf-write-spdk-4k-4M} show the \texttt{perf} of sequential write operations with 4kB block size and 1MB or 4MB raw block size respectively. Nearly half of the CPU time is spent in \acrshort{io} operations in the kernel for \texttt{libaio}. Taking the sum of all kernel related functions, we can see that approximately 75\%, which explain why higher block size with kernel-path engines achieve higher throughput : the cost is amortized over more bytes. For \texttt{spdk}, the CPU time is mainly spent in user-space, with only 3.1 \% of the CPU time spent in kernel. Avoiding the kernel allows \texttt{spdk} to achieve higher throughput and lower latency, especially at small block size.
 
-        \begin{figure}[htbp]
-        \centering
-        \includegraphics[width=\columnwidth]{../measurements/perf/pdf/perf_libaio_write_20261028_154323.pdf}
-        \caption{Perf of sequential write operations with 4kB block size and 1MB raw block size with \texttt{libaio}}
-        \label{fig:perf-write-libaio-4k-1M}
-    \end{figure}
-
     \begin{figure}[htbp]
         \centering
-        \includegraphics[width=\columnwidth]{../measurements/perf/bs-4K/pdf/perf_libaio_4_write_20261028_171603.pdf}
-        \caption{Perf of sequential write operations with 4kB block size and 4MB raw block size with \texttt{libaio}}
-        \label{fig:perf-write-libaio-4k-4M}
-    \end{figure}
-
-    \begin{figure}[htbp]
-        \centering
-        \includegraphics[width=\columnwidth]{../measurements/perf/bs-4K/pdf/perf_spdk_bdev_4_write_20261104_182456.pdf}
-        \caption{Perf of sequential write operations with 4kB block size and 4MB raw block size with SPDK}
-        \label{fig:perf-write-spdk-4k-4M}
+        \adjustbox{max width=0.5\columnwidth, max height=0.5\textheight}{
+            \includegraphics{../measurements/perf/bs-4K/pdf/comparison.pdf}
+        }
+        \caption{Perf distribution of sequential write operations with 4kB block size and 4MB raw block size}
+        \label{fig:perf-write-comparison-4k-4M}
     \end{figure}
 
     
@@ -281,7 +269,7 @@ While some configurations are able to exceed the vendor theoretical speed of 6.5
 
 \section{NVMe-over-Fabrics performances}
 
-    In this section we evaluate the throughput and latency of NVMe-over-Fabrics with Linux kernel and \acrshort{spdk} software stack on disk A. The tests evaluate both \acrshort{tcp} and \acrshort{rdma} transport. The tests are made with \texttt{\acrshort{fio}}~\cite{noauthor_kernelgitaxboefiogit_nodate} with \texttt{io\_uring} engine for Linux kernel and \texttt{spdk\_bdev} engine for \acrshort{spdk}. Queue depth is fixed to 64.
+    In this section we evaluate the throughput and latency of NVMe-over-Fabrics with Linux kernel and \acrshort{spdk} software stack on disk A. The tests evaluate both \acrshort{tcp} and \acrshort{rdma} transport. The tests are made with \texttt{\acrshort{fio}}~\cite{noauthor_kernelgitaxboefiogit_nodate} with \texttt{libaio} engine for Linux kernel and \texttt{spdk\_bdev} engine for \acrshort{spdk}.
 
 \subsection{Kernel setup}
 
@@ -343,20 +331,65 @@ Choosing \acrshort{tcp} with \acrshort{spdk} delegates the \acrshort{nvmeof} ope
     \label{lst:nvmeof-spdk-setup}
 \end{listing}
 
-\subsection{Throughput}
+\subsection{Throughput and profiling}
 
-    Lorem 
+Explain slc exhaustion in write, \dots
 
-    \begin{figure}[htbp]
+\begin{figure}[htbp]
     \centering
-    \adjustbox{max width=0.85\columnwidth, max height=0.3\textheight}{
-        \includegraphics{../measurements/npf/experiments/nvmeof_kernel_vs_spdk.pdf}
-    }
-    \caption{Throughput of NVMe-over-Fabrics with Linux kernel and SPDK}
-    \label{fig:nvmeof-throughput-single-core}
+    \begin{minipage}{0.495\columnwidth}
+        \includegraphics[width=\linewidth]{../measurements/nvmeof-comp/randwrite_bandwidth_comparison.pdf}
+        \caption{Random write throughput of NVMe-over-Fabrics with Linux kernel and SPDK}
+        \label{fig:nvmeof-throughput-single-core-write}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.495\columnwidth}
+        \includegraphics[width=\linewidth]{../measurements/nvmeof-comp/randread_bandwidth_comparison.pdf}
+        \caption{Random read throughput of NVMe-over-Fabrics with Linux kernel and SPDK}
+        \label{fig:nvmeof-throughput-single-core-read}
+    \end{minipage}
 \end{figure}
 
-\subsection{Profiling}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.495\columnwidth}
+        \includegraphics[width=\linewidth]{../measurements/nvmeof-comp/randwrite_total_throughput.pdf}
+        \caption{Random write total throughput of NVMe-over-Fabrics with Linux kernel and SPDK}
+        \label{fig:nvmeof-total-throughput-single-core-write}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.495\columnwidth}
+        \includegraphics[width=\linewidth]{../measurements/nvmeof-comp/randread_total_throughput.pdf}
+        \caption{Random read total throughput of NVMe-over-Fabrics with Linux kernel and SPDK}
+        \label{fig:nvmeof-total-throughput-single-core-read}
+    \end{minipage}
+\end{figure}
+
+
+Explain scrambling give not really useful w/ perf
+
+\begin{figure}[H]
+    \centering
+    \adjustbox{max width=0.85\columnwidth, max height=0.3\textheight}{
+        \includegraphics{../measurements/npf/experiments/nvmeof/scramble_compare.pdf}
+    }
+    \caption{\texttt{perf} profiling of NVMe-over-Fabrics with Linux kernel and SPDK}
+    \label{fig:nvmeof-perf-scrambled}
+\end{figure}
+
+Explain we disable scrambling to analyze more in depth the CPU usage
+
+TODO : add new througput gain plot with scrambling disabled
+
+\begin{figure}[H]
+    \centering
+    \adjustbox{max width=0.85\columnwidth, max height=0.3\textheight}{
+        \includegraphics{../measurements/npf/experiments/nvmeof/kernel/single-core/perf/no-scrambling/pdf/compare.pdf}
+    }
+    \caption{\texttt{perf} profiling of NVMe-over-Fabrics with Linux kernel and SPDK, without scrambling}
+    \label{fig:nvmeof-perf-no-scramble}
+\end{figure}
 
 \section{lighttpd performances}
 
