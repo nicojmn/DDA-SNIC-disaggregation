@@ -271,6 +271,7 @@ While some configurations are able to exceed the vendor theoretical speed of 6.5
 
     In this section we evaluate the throughput and latency of NVMe-over-Fabrics with Linux kernel and \acrshort{spdk} software stack on disk A. The tests evaluate both \acrshort{tcp} and \acrshort{rdma} transport. The tests are made with \texttt{\acrshort{fio}}~\cite{noauthor_kernelgitaxboefiogit_nodate} with \texttt{libaio} engine for Linux kernel and \texttt{spdk\_bdev} engine for \acrshort{spdk}.
 
+    \nt{Do we need NVMe-oF target on both sides?}
     \begin{figure}[htbp]
     \centering
     \input{src/img/nvmeof-exp-topology.tex}
@@ -292,7 +293,7 @@ Choosing \acrshort{tcp} with \acrshort{spdk} delegates the \acrshort{nvmeof} ope
 
 \subsection{Throughput and profiling}
 
-We are interested in the overtime throughput behavior of \acrshort{nvmeof} with Linux kernel and \acrshort{spdk}. Figure \ref{fig:nvmeof-throughput-single-core} shows the random write and read throughput of \acrshort{nvmeof} with Linux kernel and \acrshort{spdk}, on an ARM Cortex-A72 smartNIC core. For random write operations, we observe that both kernel/RDMA and SPDK/RDMA achieve highest throughput at the beginning of the test, followed by a drop in throughput. This is due to the exhaustion of the SLC cache of the disk, which also affects kernel/TCP. The three ones stabilize at a lower throughput after the SLC cache is exhausted. for random read throughput,\acrshort{rdma} saturates the disk bandwidth, with \acrshort{spdk} slighty more stable than the kernel.
+We are interested in the overtime throughput behavior of \acrshort{nvmeof} with Linux kernel and \acrshort{spdk}. Figure \ref{fig:nvmeof-throughput-single-core} shows the random write and read throughput of \acrshort{nvmeof} with Linux kernel and \acrshort{spdk}, on an ARM Cortex-A72 smartNIC core. For random write operations, we observe that both kernel/RDMA and SPDK/RDMA achieve highest throughput at the beginning of the test, followed by a drop in throughput. This is due to the exhaustion of the SLC cache of the disk, which also affects kernel/TCP. The three ones stabilize at a lower throughput after the SLC cache is exhausted \nt{What is the size of the cache? If it can fit the working set then I guess we still have a performance improvements with SPDK?}. for random read throughput,\acrshort{rdma} saturates the disk bandwidth, with \acrshort{spdk} slighty more stable than the kernel.
 For both configurations, SPDK/TCP is the worst of the four. % Find why
 
 Figure \ref{fig:nvmeof-total-throughput-single-core} show the total throughput of the previous tests. As expected, the gain of SPDK/RDMA over kernel/RDMA at the beginning of the test allows it to stay ahead of kernel/RDMA even after the SLC cache is exhausted. 
@@ -300,6 +301,7 @@ Figure \ref{fig:nvmeof-total-throughput-single-core} show the total throughput o
 
 % plots de la même taille que de la police d'écriture
 
+\nt{trop petit}
 \begin{figure}[htbp]
     \centering
     \begin{minipage}{0.495\columnwidth}
@@ -361,6 +363,7 @@ To understand the CPU usage of \acrshort{nvmeof}, we used \texttt{perf} to profi
     \label{fig:nvmeof-perf-scrambled}
 \end{figure}
 
+\nt{Make it shorter what are the takeaways?}
 In this profiling, 51 \% of the CPU time is spent on \acrshort{fio} \texttt{small\_content\_scramble} function, which is used to scramble the content of the \acrshort{io} buffer before writing it to the disk. This function is used to avoid writing the same content to the disk, which can lead to caching effects and skew the results. While this mechanism can reflect real-world workloads, it is not representative of the pure \acrshort{nvmeof} benchmarking, as it adds a significant overhead to the CPU usage. To analyze more in depth the CPU usage of \acrshort{nvmeof}, we disabled the scrambling mechanism and used a fixed content for the \acrshort{io} buffer. Figure \ref{fig:nvmeof-perf-no-scramble} illustrates the \texttt{perf} profiling without scrambling. We also normalized the throughput at 1Gbps for better comparison. We can see that kernel \acrshort{nvmeof} is still dominated by \acrshort{fio} core and kernel, mainly on clock and syscall functions. For SPDK/TCP, the main CPU usage is still on transport operations, but the CPU usage is more balanced between \acrshort{fio} core and kernel operations. For SPDK/RDMA, the CPU usage is mainly on \acrshort{fio} core and kernel operations, with a small amount of CPU usage on transport operations. This profiling shows that SPDK/RDMA cost on transport and polling operations is low.
 
 \begin{figure}[H]
@@ -383,9 +386,12 @@ In this profiling, 51 \% of the CPU time is spent on \acrshort{fio} \texttt{smal
 
 where $\Delta_{busy}$ is the difference between the busy counts at the beginning and at the end of the test, and $\Delta_{idle}$ is the difference between the idle counts at the beginning and at the end of the test. SPDK/TCP has a busy polling ratio of 10 \%, while SPDK/RDMA has a busy polling ratio of 0.1 \%. This shows that SPDK/RDMA is more efficient in terms of CPU usage, as it spends less time busy polling and more time idle polling. 
 
+\nt{The main takeaway here is that the transport takes a much smaller slice of the CPU cycles}
 TODO : add new througput gain plot with scrambling disabled
 
 \section{lighttpd performances}
+
+\nt{Explain why this benchmark is interesting and how it fits in the manuscript}
 
 We benchmarked the \acrshort{http} server \texttt{lighttpd} original version (1.4.32) \cite{lighttpd_1.4.32_news,lighttpd_1.4.32_github} in order to analyze the difference between the original version and the IO-TCP version. The benchmark is made with \texttt{wrk} \cite{glozer_wgwrk_2026}. To be fair with IO-TCP, we restrict the \texttt{lighttpd} to a single core. Figures \ref{fig:lighttpd-x86} and \ref{fig:lighttpd-arm} show the throughput of \texttt{lighttpd} on Frodo server (x86\_64 core) and on SmartNIC (ARM Cortex-A72 core) respectively. We observe that a single core on Frodo is nearly able to saturate the disk bandwidth.
 

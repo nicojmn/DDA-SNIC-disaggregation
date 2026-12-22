@@ -1,6 +1,7 @@
 High-performance disaggregated storage relies on a tightly coupled pipeline bridging storage media, network interfaces and protocols, and specialized software stacks. This chapter provides definitions of the main concepts and terms used in this thesis, from local storage to disaggregated storage, and from the software stack to the networking protocols used to access remote storage.
 
 ~\nt{What is a SmartNIC, how does it fit in a disagragated architecture?}
+\nt{I think this the small intro here is too vague it should be sharper}
 
 
 \section{Storage medium and local storage interface}
@@ -64,6 +65,7 @@ the data from host memory. It then writes a completion entry to a
 Finally, \acrshort{nvme} was originally designed for locally attached devices over \acrshort{pcie}. \acrfull{nvmeof} is an extension of the protocol that allows \acrshort{nvme} commands to be sent over a network, enabling remote access to storage devices. This extension is detailed in section~\ref{sec:network-remote-storage}.
 
 
+\nt{The sections about disagregation are too long I think, focus more on the one you do}
 \section{Disaggregated architectures} \label{sec:disaggregated-arch}
 
 A server contains several hardware resources, such as \acrshort{cpu}, \acrshort{ram}, \acrshort{ssd}, and a \acrfull{nic}. On a conventional server architecture, these resources are physically integrated into a single machine, which is called a \acrfull{ma}. Consequently, these resources are provisioned per server and cannot be independently pooled or reallocated across servers. A major limitation of this architecture is resource stranding: when one resource is exhausted, other resources on the same server may remain underutilized, leading to waste~\cite{ruan_quicksand_2025}. \acrshort{pcie}-based storage devices such as \acrshort{ssd}s are particularly prone to underutilization~\cite{klimovic_flash_2016}.  When local applications do not fully use these resources, they remain idle even if other servers require additional storage.
