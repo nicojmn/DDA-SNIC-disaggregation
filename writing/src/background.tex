@@ -108,7 +108,7 @@ Storage disaggregation is a specific form of partial disaggregation in which sto
 
 The main motivation for storage disaggregation is to improve resource utilization. Flash capacity and bandwidth are often underutilized in traditional server architectures, as applications may not fully use the storage resources available on a single server. Storage requirements can also vary over time and across workloads, making it difficult to provision storage resources efficiently~\cite{klimovic_flash_2016}. By pooling storage resources in dedicated nodes and exposing them to compute nodes over a network, storage disaggregation allows for more flexible allocation of storage resources based on demand. This can lead to improved resource utilization, as storage can be allocated to applications that need it, while unused storage remains available for other applications. Figure~\ref{fig:storage-stranding-vs-pooled} illustrates the difference between stranded storage in monolithic servers and pooled storage in disaggregated architectures. 
 
-A secondary motivation for storage disaggregation is to improve scalability. In a monolithic server, storage and compute ratios are fixed, which can limit the ability to scale applications that require more storage or compute resources. Disaggregated storage allows each resource type to be provisioned independently, which can reduce costs~\cite{gao_network_2016,lin_disaggregated_2020}.
+A secondary motivation for storage disaggregation is to improve scalability. In a monolithic server, storage and compute ratios are fixed, which can limit the ability to scale applications that require more storage or compute resources. Disaggregated storage allows each resource type to be provisioned independently, which can reduce costs~\cite{klimovic_flash_2016,lin_disaggregated_2020}.
 
 Third, disaggregated storage can also reduce costs of fault recovery and improve fault tolerance. In a monolithic server, a failure of one resource can impact the entire server, making it unavailable, for example, if a storage device fails. In a disaggregated architecture, storage and compute failures can be isolated and handled separately, allowing application recovery on another host without impacting other resources~\cite{li_speculative_2022}.
 
@@ -123,6 +123,9 @@ Those benefits come at the cost of increased complexity and potential performanc
 
 \subsection{Costs and constraints}
 
+Since storage disaggregation relies on network communication between compute and storage nodes, it introduces additional latency and bandwidth requirements. The bandwidth of the network must be sufficient to handle the storage traffic, and the latency must be low enough to avoid impacting application performance. The bandwidth capacity and end-to-end latency of the network directly affect the performance of storage disaggregation, and they must be carefully considered when designing a disaggregated architecture. To keep ~\cite{gao_network_2016}.
+
+\acrshort{io} intensive applications 
 
 
 \section{Networking for remote storage} \label{sec:network-remote-storage}
