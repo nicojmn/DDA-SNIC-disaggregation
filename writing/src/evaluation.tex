@@ -271,43 +271,18 @@ While some configurations are able to exceed the vendor theoretical speed of 6.5
 
     In this section we evaluate the throughput and latency of NVMe-over-Fabrics with Linux kernel and \acrshort{spdk} software stack on disk A. The tests evaluate both \acrshort{tcp} and \acrshort{rdma} transport. The tests are made with \texttt{\acrshort{fio}}~\cite{noauthor_kernelgitaxboefiogit_nodate} with \texttt{libaio} engine for Linux kernel and \texttt{spdk\_bdev} engine for \acrshort{spdk}.
 
+    \begin{figure}[htbp]
+    \centering
+    \input{src/img/nvmeof-exp-topology.tex}
+    \caption{Experimental topology. FIO and the NVMe-oF initiator execute on the SmartNIC. The initiator communicates with the NVMe-oF target on the remote server using either TCP or RDMA. The initiator and target use either the kernel or SPDK. SmartNIC and server are connected with a back-to-back 100 Gbps link. SmartNIC sees the NVMe-oF target as a local NVMe device when using kernel, and as a SPDK bdev when using SPDK.}
+    \label{fig:nvmeof-experimental-topology}
+\end{figure}
+
 \subsection{Kernel setup}
 
     To be able to benchmark the \acrshort{nvmeof} performance with Linux kernel, we need to setup a \acrshort{nvmeof} target with the \texttt{nvmet} kernel module. Then we can use \texttt{nvme-cli} to connect to the target and run \texttt{\acrshort{fio}} to benchmark the throughput and latency of the \acrshort{nvmeof} target. Listing~\ref{lst:nvmeof-kernel-setup} demonstrates an adapted setup of the target~\cite{howto_configure_nvme_over_fabrics}.
 
-
-    \begin{listing}[htbp]
-        \centering
-        \begin{minted}{bash}
-        # Load kernel modules
-        modprobe nvmet
-        modprobe nvmet-rdma
-        modprobe nvmet-tcp
-        # Setup common attributes
-        mkdir /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"
-        echo 1 > /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/attr_allow_any_host
-        echo 1 > /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/attr_offload
-        mkdir -p /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/namespaces/1
-        echo -n /dev/"$NVME" > /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/namespaces/1/device_path
-        echo 1 > /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/namespaces/1/enable
-        # Configure port 1 for RDMA
-        mkdir -p /sys/kernel/config/nvmet/ports/1
-        echo 4420 > /sys/kernel/config/nvmet/ports/1/addr_trsvcid
-        echo ${HOST_IP} > /sys/kernel/config/nvmet/ports/1/addr_traddr
-        echo "rdma" > /sys/kernel/config/nvmet/ports/1/addr_trtype
-        echo "ipv4" > /sys/kernel/config/nvmet/ports/1/addr_adrfam
-        mkdir -p /sys/kernel/config/nvmet/ports/1
-        ln -s /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/ /sys/kernel/config/nvmet/ports/1/subsystems/"${SUBSYS}"
-        # Configure port 2 for TCP
-        echo 4420 > /sys/kernel/config/nvmet/ports/2/addr_trsvcid
-        echo ${HOST_IP} > /sys/kernel/config/nvmet/ports/2/addr_traddr
-        echo "tcp" > /sys/kernel/config/nvmet/ports/2/addr_trtype
-        echo "ipv4" > /sys/kernel/config/nvmet/ports/2/addr_adrfam
-        ln -s /sys/kernel/config/nvmet/subsystems/"${SUBSYS}"/ /sys/kernel/config/nvmet/ports/2/subsystems/"${SUBSYS}"
-    \end{minted}
-        \caption{Setup of NVMe-over-Fabrics target with Linux kernel}
-        \label{lst:nvmeof-kernel-setup}
-    \end{listing}
+    % pas besoin des listings
     
 \subsection{SPDK setup}
 
@@ -315,81 +290,100 @@ Unlike in the kernel \acrshort{nvmeof} implementation, we don't have to use any 
 
 Choosing \acrshort{tcp} with \acrshort{spdk} delegates the \acrshort{nvmeof} operations to \acrshort{spdk} in user-space, but still uses the kernel \acrshort{tcp} stack, as stated in~\citetitle{latecki_spdk_nodate}~\cite{latecki_spdk_nodate}. \acrshort{rdma} with \acrshort{spdk} is build on top of \texttt{libibverbs} and \texttt{rdmacm} libraries, and does not use an user-space driver as described in~\citetitle{spdk_nvmf_tgt_pg}~\cite{spdk_nvmf_tgt_pg}.
 
-\begin{listing}[htbp]
-    \centering
-    \begin{minted}{bash}
-    RPC="~/spdk/scripts/rpc.py" 
-    $RPC bdev_nvme_attach_controller -b Nvme0 -t PCIe -a 0000:02:00.0 
-    $RPC nvmf_create_transport -t RDMA
-    $RPC nvmf_create_transport -t TCP
-    $RPC nvmf_create_subsystem nqn.2016-06.io.spdk:cnode1 -a -s SPDK001
-    $RPC nvmf_subsystem_add_ns nqn.2016-06.io.spdk:cnode1 Nvme0n1
-    $RPC nvmf_subsystem_add_listener nqn.2016-06.io.spdk:cnode1 -t RDMA -a $HOST_IP -s 4420
-    $RPC nvmf_subsystem_add_listener nqn.2016-06.io.spdk:cnode1 -t TCP -a $HOST_IP -s 4420
-    \end{minted}
-    \caption{Setup of NVMe-over-Fabrics target with SPDK}
-    \label{lst:nvmeof-spdk-setup}
-\end{listing}
-
 \subsection{Throughput and profiling}
 
-Explain slc exhaustion in write, \dots
+We are interested in the overtime throughput behavior of \acrshort{nvmeof} with Linux kernel and \acrshort{spdk}. Figure \ref{fig:nvmeof-throughput-single-core} shows the random write and read throughput of \acrshort{nvmeof} with Linux kernel and \acrshort{spdk}, on an ARM Cortex-A72 smartNIC core. For random write operations, we observe that both kernel/RDMA and SPDK/RDMA achieve highest throughput at the beginning of the test, followed by a drop in throughput. This is due to the exhaustion of the SLC cache of the disk, which also affects kernel/TCP. The three ones stabilize at a lower throughput after the SLC cache is exhausted. for random read throughput,\acrshort{rdma} saturates the disk bandwidth, with \acrshort{spdk} slighty more stable than the kernel.
+For both configurations, SPDK/TCP is the worst of the four. % Find why
+
+Figure \ref{fig:nvmeof-total-throughput-single-core} show the total throughput of the previous tests. As expected, the gain of SPDK/RDMA over kernel/RDMA at the beginning of the test allows it to stay ahead of kernel/RDMA even after the SLC cache is exhausted. 
+
+
+% plots de la même taille que de la police d'écriture
 
 \begin{figure}[htbp]
     \centering
     \begin{minipage}{0.495\columnwidth}
-        \includegraphics[width=\linewidth]{../measurements/nvmeof-comp/randwrite_bandwidth_comparison.pdf}
-        \caption{Random write throughput of NVMe-over-Fabrics with Linux kernel and SPDK}
-        \label{fig:nvmeof-throughput-single-core-write}
+        \adjustbox{max width=\linewidth}{
+        \input{../measurements/nvmeof-comp/randwrite_bandwidth_comparison.pgf}}
     \end{minipage}
     \hfill
     \begin{minipage}{0.495\columnwidth}
-        \includegraphics[width=\linewidth]{../measurements/nvmeof-comp/randread_bandwidth_comparison.pdf}
-        \caption{Random read throughput of NVMe-over-Fabrics with Linux kernel and SPDK}
-        \label{fig:nvmeof-throughput-single-core-read}
+        \adjustbox{max width=\linewidth}{
+        \input{../measurements/nvmeof-comp/randread_bandwidth_comparison.pgf}}
     \end{minipage}
+    \caption{Random write and read throughput of NVMe-over-Fabrics with Linux kernel and SPDK}
+    \label{fig:nvmeof-throughput-single-core}
 \end{figure}
 
-
-\begin{figure}[H]
+\begin{figure}[htpb]
     \centering
     \begin{minipage}{0.495\columnwidth}
-        \includegraphics[width=\linewidth]{../measurements/nvmeof-comp/randwrite_total_throughput.pdf}
-        \caption{Random write total throughput of NVMe-over-Fabrics with Linux kernel and SPDK}
-        \label{fig:nvmeof-total-throughput-single-core-write}
+        \adjustbox{max width=\linewidth}{
+        \input{../measurements/nvmeof-comp/randwrite_total_throughput.pgf}}
     \end{minipage}
     \hfill
     \begin{minipage}{0.495\columnwidth}
-        \includegraphics[width=\linewidth]{../measurements/nvmeof-comp/randread_total_throughput.pdf}
-        \caption{Random read total throughput of NVMe-over-Fabrics with Linux kernel and SPDK}
-        \label{fig:nvmeof-total-throughput-single-core-read}
+        \adjustbox{max width=\linewidth}{
+        \input{../measurements/nvmeof-comp/randread_total_throughput.pgf}}
     \end{minipage}
+    \caption{Random write and read cumulative throughput of NVMe-over-Fabrics with Linux kernel and SPDK}
+    \label{fig:nvmeof-total-throughput-single-core}
 \end{figure}
 
+To understand the CPU usage of \acrshort{nvmeof}, we used \texttt{perf} to profile the CPU usage, and perf-class \cite{perf-class-github} according to the classification in Table \ref{table:perf-categories-nvmeof}. We observe that the CPU usage has the same behavior as the throughput, where the kernel and SPDK/RDMA have similar CPU usage, dominated by core \acrshort{fio} and kernel operations. SPDK/TCP behaves differently, with $\frac{3}{4}$ of its CPU used for transport operations, and $\frac{1}{4}$ for core \acrshort{fio} and kernel operations. % Look at file to find why
 
-Explain scrambling give not really useful w/ perf
+\begin{table}[htbp]
+	\centering
+	\caption{Classification of CPU usage for \acrlong{nvmeof}}
+	\label{table:perf-categories-nvmeof}
+	\begin{tabularx}{\columnwidth}{@{}lX@{}}
+		\toprule
+		\textbf{Category} & \textbf{Description} \\
+        \midrule
+        \texttt{fio\_core} & \acrshort{fio} framework functions : thread management, \acrshort{io} allocation, \acrshort{io} timing, clocks, statistics. \\
+        \texttt{kernel} & Generic kernel work : scheduler, memory management, block layer, \acrshort{nvme} driver, \acrshort{nvmeof} target, generic syscall entry/exit \\
+        \texttt{fio\_io} & \acrshort{fio} \acrshort{io} engine functions : libaio submission/completion, io\_u, syscall entry for \acrshort{io} \\
+        \texttt{interrupts} & Hardware and software interrupts, including \acrshort{irq} and \acrshort{softirq} \\
+        \texttt{transport} & Data movement over the network fabric, including \acrshort{tcp} and \acrshort{rdma} operations \\
+        \texttt{spdk\_io} & \acrshort{spdk} \acrshort{io} engine functions : bdev submission/completion, \acrshort{nvme} commands \\
+        \texttt{spdk\_core} & \acrshort{spdk} framework functions : thread management, ring buffers, memory management \\
+        \texttt{spdk\_polling} & \acrshort{spdk} polling functions \\
+		\bottomrule
+	\end{tabularx}
+\end{table}
 
 \begin{figure}[H]
     \centering
-    \adjustbox{max width=0.85\columnwidth, max height=0.3\textheight}{
-        \includegraphics{../measurements/npf/experiments/nvmeof/scramble_compare.pdf}
+    \adjustbox{max width=0.85\columnwidth, max height=0.25\textheight}{
+        \input{../measurements/npf/experiments/nvmeof/scramble.pgf}
     }
     \caption{\texttt{perf} profiling of NVMe-over-Fabrics with Linux kernel and SPDK}
     \label{fig:nvmeof-perf-scrambled}
 \end{figure}
 
-Explain we disable scrambling to analyze more in depth the CPU usage
-
-TODO : add new througput gain plot with scrambling disabled
+In this profiling, 51 \% of the CPU time is spent on \acrshort{fio} \texttt{small\_content\_scramble} function, which is used to scramble the content of the \acrshort{io} buffer before writing it to the disk. This function is used to avoid writing the same content to the disk, which can lead to caching effects and skew the results. While this mechanism can reflect real-world workloads, it is not representative of the pure \acrshort{nvmeof} benchmarking, as it adds a significant overhead to the CPU usage. To analyze more in depth the CPU usage of \acrshort{nvmeof}, we disabled the scrambling mechanism and used a fixed content for the \acrshort{io} buffer. Figure \ref{fig:nvmeof-perf-no-scramble} illustrates the \texttt{perf} profiling without scrambling. We also normalized the throughput at 1Gbps for better comparison. We can see that kernel \acrshort{nvmeof} is still dominated by \acrshort{fio} core and kernel, mainly on clock and syscall functions. For SPDK/TCP, the main CPU usage is still on transport operations, but the CPU usage is more balanced between \acrshort{fio} core and kernel operations. For SPDK/RDMA, the CPU usage is mainly on \acrshort{fio} core and kernel operations, with a small amount of CPU usage on transport operations. This profiling shows that SPDK/RDMA cost on transport and polling operations is low.
 
 \begin{figure}[H]
     \centering
-    \adjustbox{max width=0.85\columnwidth, max height=0.3\textheight}{
-        \includegraphics{../measurements/npf/experiments/nvmeof/kernel/single-core/perf/no-scrambling/pdf/compare.pdf}
+    \adjustbox{max width=0.85\columnwidth, max height=0.25\textheight}{
+        \input{../measurements/npf/experiments/nvmeof/noscramble_capped.pgf}
     }
     \caption{\texttt{perf} profiling of NVMe-over-Fabrics with Linux kernel and SPDK, without scrambling}
     \label{fig:nvmeof-perf-no-scramble}
 \end{figure}
+
+
+\subsubsection{Busy and idle polling}
+
+\acrshort{spdk} distinguishes between busy polling and idle polling. Busy polling is used when the \acrshort{io} engine is actively processing \acrshort{io} requests, while idle polling is used when the \acrshort{io} engine is waiting for new \acrshort{io} requests. We estimate the busy polling ratio by retrieving the number of busy counts and idle counts from the \texttt{get\_thread\_stats} \acrshort{rpc} command. The busy polling ratio is computed as follows:
+
+    \begin{equation*}
+        \text{Busy polling ratio} = \frac{\Delta_{busy}}{\Delta_{busy} + \Delta_{idle}}
+    \end{equation*}
+
+where $\Delta_{busy}$ is the difference between the busy counts at the beginning and at the end of the test, and $\Delta_{idle}$ is the difference between the idle counts at the beginning and at the end of the test. SPDK/TCP has a busy polling ratio of 10 \%, while SPDK/RDMA has a busy polling ratio of 0.1 \%. This shows that SPDK/RDMA is more efficient in terms of CPU usage, as it spends less time busy polling and more time idle polling. 
+
+TODO : add new througput gain plot with scrambling disabled
 
 \section{lighttpd performances}
 

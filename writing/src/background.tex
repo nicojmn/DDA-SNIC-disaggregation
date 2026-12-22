@@ -74,7 +74,7 @@ Disaggregation is an architecture design that separates hardware resources that 
 
 
 Disaggregation can be implemented in several ways, depending on which resources are separated from the server. In a \textit{partially disaggregated architecture}, only selected resources are separated from the server, while other resources remain integrated together.
-Storage disaggregation is a common example~: applications and their main memory remain on compute nodes, while storage devices are attached to separate storage nodes. Figure~\ref{fig:storage-disaggregation} illustrates such a configuration.
+Storage disaggregation is a common example~: applications and their main memory remain on compute nodes, while storage devices are attached to separate storage nodes. Figure~\ref{fig:storage-disaggregation} illustrates such a configuration. Storage  is the resource for which disaggregation is most pratical because devices access time sit in tens of microseconds, which can absorb network latency, and block-level \Acrshort{io} asynchronous requests/responses fit well with network protocols. In contrast, memory disaggregation is more challenging because memory access time falls on a nanosecond scale, which is much lower than typical network latency. So far, memory disaggregation has been mostly explored in research prototypes~\cite{shan_legoos_2018,ruan_aifm_2020,ruan_quicksand_2025}.
 
 \begin{figure}[htbp]
 	\centering
@@ -102,16 +102,27 @@ In a fully disaggregated architecture, each resource type is grouped into dedica
 
 \section{Storage Disaggregation} \label{sec:storage-disaggregation}
 
-Storage disaggregation is a specific form of partial disaggregation in which storage resources are separated from compute and memory resources. Storage is typically attached in dedicated storage nodes. Those nodes expose storage to compute nodes over a high-speed network (see section~\ref{sec:network-remote-storage}). The compute nodes keep their usual software stack~: block layer, local file system such as \texttt{ext4}~\cite{ext4_filesystem_kernel_docs}, and applications, on top of remote devices. Storage nodes can expose raw block devices, object storage, or custom filesystems~\cite{jia_cetofs_2026}.
-
-
-
-
-	
+Storage disaggregation is a specific form of partial disaggregation in which storage resources are separated from compute and memory resources. Storage is typically attached to dedicated storage nodes. Those nodes expose storage to compute nodes over a high-speed network (see section~\ref{sec:network-remote-storage}). Conceptually, there are different ways to implement storage disaggregation, depending on the level of abstraction at which storage is exposed to compute nodes. The simplest approach is to expose raw block devices over the network, allowing compute nodes to use their existing software stack (block layer, local file system such as \texttt{ext4}~\cite{ext4_filesystem_kernel_docs}, and applications) on top of remote devices. More complex approaches can expose object storage or custom filesystems~\cite{jia_cetofs_2026}. Each approach has its own trade-offs in terms of performance, flexibility, and complexity. This thesis mainly focuses on block-level storage disaggregation versus using \texttt{ext4} as the local filesystem on top of remote block devices.
 
 \subsection{Motivations and benefits}
 
-\subsection{Costs and challenges}
+The main motivation for storage disaggregation is to improve resource utilization. Flash capacity and bandwidth are often underutilized in traditional server architectures, as applications may not fully use the storage resources available on a single server. Storage requirements can also vary over time and across workloads, making it difficult to provision storage resources efficiently~\cite{klimovic_flash_2016}. By pooling storage resources in dedicated nodes and exposing them to compute nodes over a network, storage disaggregation allows for more flexible allocation of storage resources based on demand. This can lead to improved resource utilization, as storage can be allocated to applications that need it, while unused storage remains available for other applications. Figure~\ref{fig:storage-stranding-vs-pooled} illustrates the difference between stranded storage in monolithic servers and pooled storage in disaggregated architectures. 
+
+A secondary motivation for storage disaggregation is to improve scalability. In a monolithic server, storage and compute ratios are fixed, which can limit the ability to scale applications that require more storage or compute resources. Disaggregated storage allows each resource type to be provisioned independently, which can reduce costs~\cite{gao_network_2016,lin_disaggregated_2020}.
+
+Third, disaggregated storage can also reduce costs of fault recovery and improve fault tolerance. In a monolithic server, a failure of one resource can impact the entire server, making it unavailable, for example, if a storage device fails. In a disaggregated architecture, storage and compute failures can be isolated and handled separately, allowing application recovery on another host without impacting other resources~\cite{li_speculative_2022}.
+
+Those benefits come at the cost of increased complexity and potential performance overheads. Accesses that were local \Acrshort{pcie} transactions in a monolithic server are now network transactions, adding latency and consuming \Acrshort{cpu} cycles on both the compute and storage nodes. The next section describes the costs of storage disaggregation in more detail.
+
+\begin{figure}[htbp]
+	\centering
+	\input{src/img/stranded_vs_pooled.tex}
+	\caption{Storage stranding in monolithic servers versus pooled storage in disaggregated architectures. In monolithic servers~(a), each \acrshort{ssd}'s unused capacity is stranded on its local server, and utilization varies across servers. In disaggregated architectures~(b), storage is pooled in dedicated nodes and allocated dynamically on demand, raising the utilization of the same total storage capacity.}
+	\label{fig:storage-stranding-vs-pooled}
+\end{figure}
+
+\subsection{Costs and constraints}
+
 
 
 \section{Networking for remote storage} \label{sec:network-remote-storage}

@@ -1,0 +1,59 @@
+\begin{tikzpicture}[
+    component/.style={
+        draw,
+        rounded corners,
+        align=center,
+        minimum width=4.2cm,
+        minimum height=1cm,
+        fill=blue!5
+    },
+    group/.style={
+        draw,
+        dashed,
+        rounded corners,
+        inner sep=0.45cm
+    },
+    ioarrow/.style={
+        -{Latex[length=2.5mm]},
+        thick
+    },
+    network/.style={
+        {Latex[length=2.5mm]}-{Latex[length=2.5mm]},
+        very thick
+    }
+]
+
+    % Top row: corresponding nodes at the same height
+    \node[component] (fio) {FIO benchmark};
+    \node[component, right=5cm of fio] (ssd) {NVMe SSD};
+
+    % Bottom row: corresponding nodes at the same height
+    \node[component, below=of fio] (initiator)
+        {NVMe-oF initiator\\(kernel or SPDK)};
+    \node[component, below=of ssd] (target)
+        {NVMe-oF target\\(kernel or SPDK)};
+
+    % Aligned system boundaries
+    \node[
+        group,
+        fit=(fio)(initiator),
+        label=above:\textbf{SmartNIC}
+    ] (smartnic) {};
+
+    \node[
+        group,
+        fit=(ssd)(target),
+        label=above:\textbf{Target server}
+    ] (server) {};
+
+    % Local I/O paths
+    \draw[ioarrow] (fio) -- (initiator);
+    \draw[ioarrow] (target) -- (ssd);
+
+    % Bidirectional network path
+    \draw[network]
+        (initiator.east) --
+        node[above, align=center] {NVMe-oF\\TCP or RDMA}
+        (target.west);
+
+\end{tikzpicture}
